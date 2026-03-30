@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Shape Dex</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c1220;--s1:#141e33;--s2:#1c2a45;--s3:#243352;
+  --ink:#e2e8f4;--mt:#7b8eb5;--acc:#38bdf8;--acc2:#a78bfa;
+  --ok:#34d399;--wn:#fbbf24;--er:#f87171;--ed:#263354;
+  --gd:#f59e0b;--gdg:rgba(245,158,11,0.3);
+  --fd:'Fredoka',sans-serif;--fb:'DM Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--fb);background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden}
+h2,h3,h4{font-family:var(--fd)}
+
+/* TOP BAR */
+.top{background:linear-gradient(135deg,#162240,#0c1220);padding:0.6rem 1rem;display:flex;align-items:center;gap:0.8rem;border-bottom:1px solid var(--ed);flex-wrap:wrap;position:relative;z-index:10}
+.top h1{font-family:var(--fd);font-size:1.35rem;font-weight:700;background:linear-gradient(135deg,var(--gd),#fb923c);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.pw{flex:1;min-width:120px;max-width:360px}
+.pl{font-size:0.68rem;color:var(--mt);display:flex;justify-content:space-between;margin-bottom:1px}
+.pb{height:8px;background:var(--s2);border-radius:99px;overflow:hidden;border:1px solid var(--ed)}
+.pf{height:100%;border-radius:99px;transition:width 0.6s cubic-bezier(.4,0,.2,1);background:linear-gradient(90deg,var(--gd),#fb923c)}
+.fc{font-family:var(--fd);font-size:0.88rem;color:var(--gd);font-weight:700;white-space:nowrap}
+
+/* LAYOUT */
+.app{display:grid;grid-template-columns:1fr 280px;height:calc(100vh - 46px)}
+@media(max-width:800px){.app{grid-template-columns:1fr;height:auto}.dex{max-height:36vh;border-left:none;border-top:1px solid var(--ed)}}
+
+/* BUILD AREA */
+.ba{padding:0.75rem;overflow-y:auto;display:grid;gap:0.75rem;align-content:start}
+.card{background:var(--s1);border:1px solid var(--ed);border-radius:12px;padding:0.85rem}
+
+/* TIER NAV */
+.tiers{display:flex;gap:0.3rem;flex-wrap:wrap}
+.tier-btn{
+  font-family:var(--fd);font-weight:600;font-size:0.8rem;
+  border:2px solid var(--ed);background:transparent;color:var(--mt);
+  padding:0.35rem 0.7rem;border-radius:999px;cursor:pointer;transition:all 0.2s;
+  display:flex;align-items:center;gap:0.3rem;
+}
+.tier-btn:hover:not(.locked){border-color:var(--acc);color:var(--ink)}
+.tier-btn.active{background:var(--acc);border-color:var(--acc);color:#0c1220}
+.tier-btn.locked{opacity:0.35;cursor:not-allowed}
+.tier-btn.cleared{border-color:var(--gd);color:var(--gd)}
+.tier-btn.cleared.active{background:var(--gd);color:#0c1220}
+.lock-icon{font-size:0.7rem}
+.check-icon{font-size:0.7rem}
+
+/* TIER PANELS */
+.tp{display:none}.tp.active{display:block}
+.tier-gate{text-align:center;padding:2rem 1rem;color:var(--mt)}
+.tier-gate .gate-icon{font-size:2.5rem;margin-bottom:0.5rem;opacity:0.4}
+.tier-gate h3{color:var(--wn);margin-bottom:0.3rem}
+
+/* INTERACTIVE BUILDER AREA */
+.build-canvas{background:radial-gradient(ellipse at center,#1a2540,#111a2e);border:1px solid var(--ed);border-radius:12px;min-height:240px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:crosshair}
+.build-canvas svg{width:100%;max-height:280px}
+.build-canvas.no-cursor{cursor:default}
+.instr{font-size:0.82rem;color:var(--mt);margin-bottom:0.5rem;line-height:1.4}
+.instr b{color:var(--ink)}
+
+/* Attribute pills */
+.pills{display:flex;flex-wrap:wrap;gap:0.3rem;margin-bottom:0.5rem}
+.pill{
+  display:inline-flex;align-items:center;gap:0.3rem;padding:0.3rem 0.6rem;
+  border-radius:8px;font-size:0.82rem;cursor:pointer;transition:all 0.15s;
+  border:1px solid var(--ed);background:var(--s2);color:var(--ink);
+}
+.pill:hover{border-color:var(--acc)}.pill.on{border-color:var(--acc);background:rgba(56,189,248,0.12);color:var(--acc)}
+.pill.disabled{opacity:0.25;pointer-events:none}
+
+.cnote{font-size:0.75rem;color:var(--wn);background:rgba(251,191,36,0.08);padding:0.3rem 0.5rem;border-radius:6px;margin-bottom:0.4rem;display:none}
+.cnote.show{display:block}
+
+/* Class tags */
+.ctags{display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.4rem;min-height:28px}
+.ct{font-family:var(--fd);font-size:0.78rem;font-weight:600;padding:0.25rem 0.55rem;border-radius:999px;border:2px solid;animation:tp 0.3s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes tp{from{opacity:0;transform:scale(0.6)}to{opacity:1;transform:scale(1)}}
+.ct.l0{background:rgba(56,189,248,0.15);border-color:var(--acc);color:var(--acc)}
+.ct.l1{background:rgba(167,139,250,0.1);border-color:rgba(167,139,250,0.4);color:var(--acc2)}
+.ct.l2{background:rgba(52,211,153,0.08);border-color:rgba(52,211,153,0.3);color:var(--ok)}
+.ct.l3{background:rgba(251,191,36,0.08);border-color:rgba(251,191,36,0.25);color:var(--wn)}
+
+/* Why box */
+.wb{background:var(--s2);border:1px solid var(--ed);border-radius:10px;padding:0.55rem;margin-top:0.4rem;display:none}
+.wb.show{display:block}
+.wb h4{font-size:0.78rem;color:var(--wn);margin-bottom:0.25rem}
+.wl{font-size:0.78rem;color:var(--mt);padding:0.15rem 0;line-height:1.4}
+.wl .wc{color:var(--ok)}.wl .wx{color:var(--er)}.wl b{color:var(--ink);font-weight:600}
+
+/* 3D grid */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:0.4rem;margin-top:0.4rem}
+.scard{background:var(--s2);border:1px solid var(--ed);border-radius:10px;padding:0.5rem;text-align:center;cursor:pointer;transition:all 0.2s}
+.scard:hover{border-color:var(--acc)}.scard.captured{border-color:var(--gd);background:rgba(245,158,11,0.04)}
+.scard svg{width:50px;height:50px;margin-bottom:0.2rem}
+.scard .sn{font-family:var(--fd);font-size:0.72rem;font-weight:600}
+.scard.captured .sn{color:var(--gd)}
+
+/* Angle builder */
+.angle-builder{position:relative;width:100%;height:240px;touch-action:none}
+.angle-builder svg{position:absolute;inset:0;width:100%;height:100%}
+.angle-readout{position:absolute;top:8px;left:8px;background:rgba(0,0,0,0.6);padding:0.3rem 0.6rem;border-radius:8px;font-family:var(--fd);font-size:1.1rem;color:var(--acc)}
+.angle-label{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-family:var(--fd);font-size:0.95rem;font-weight:700;padding:0.3rem 0.7rem;border-radius:999px;transition:all 0.3s}
+.angle-label.acute{background:rgba(56,189,248,0.2);color:var(--acc)}
+.angle-label.right{background:rgba(167,139,250,0.2);color:var(--acc2)}
+.angle-label.obtuse{background:rgba(52,211,153,0.2);color:var(--ok)}
+
+/* Parallel builder */
+.par-builder{position:relative;width:100%;height:200px;touch-action:none}
+.par-builder svg{position:absolute;inset:0;width:100%;height:100%}
+.par-readout{position:absolute;top:8px;right:8px;font-family:var(--fd);font-size:0.85rem;padding:0.3rem 0.6rem;border-radius:8px;background:rgba(0,0,0,0.5)}
+.par-readout.yes{color:var(--ok)}.par-readout.no{color:var(--er)}
+
+/* Display toggles */
+.dtog{display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.4rem}
+.dtog label{display:flex;align-items:center;gap:0.2rem;font-size:0.72rem;color:var(--mt);cursor:pointer}
+.dtog input{accent-color:var(--acc);width:13px;height:13px}
+
+/* DEX SIDEBAR */
+.dex{background:var(--s1);border-left:1px solid var(--ed);display:flex;flex-direction:column;overflow:hidden}
+.dh{padding:0.55rem 0.75rem;border-bottom:1px solid var(--ed);background:linear-gradient(135deg,#1a2540,#162035)}
+.dh h2{font-size:0.95rem;background:linear-gradient(135deg,var(--gd),#fb923c);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.df{display:flex;gap:0.2rem;margin-top:0.3rem;flex-wrap:wrap}
+.dfb{font-size:0.65rem;padding:0.15rem 0.4rem;border-radius:99px;border:1px solid var(--ed);background:transparent;color:var(--mt);cursor:pointer;font-family:var(--fd);font-weight:600;transition:all 0.15s}
+.dfb:hover,.dfb.on{border-color:var(--gd);color:var(--gd)}
+.dl{flex:1;overflow-y:auto;padding:0.4rem}
+.dl::-webkit-scrollbar{width:4px}.dl::-webkit-scrollbar-thumb{background:var(--ed);border-radius:99px}
+
+.de{display:flex;align-items:center;gap:0.4rem;padding:0.35rem 0.45rem;border-radius:8px;margin-bottom:0.2rem;border:1px solid transparent;position:relative;transition:all 0.15s}
+.de.found{border-color:var(--ed);background:var(--s2)}
+.de.found:hover{border-color:rgba(245,158,11,0.3)}
+.de.locked{opacity:0.35}
+.di{width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--ed)}
+.de.found .di{background:var(--s3);border-color:rgba(245,158,11,0.2)}
+.di svg{width:20px;height:20px}
+.dn{font-family:var(--fd);font-size:0.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.de.locked .dn{color:var(--ed)}
+.dd{font-size:0.62rem;color:var(--mt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.de.locked .dd{color:var(--ed)}
+.ds{font-size:0.8rem;color:var(--gd)}
+.de.locked .ds{visibility:hidden}
+.dnum{position:absolute;top:1px;right:4px;font-size:0.55rem;color:var(--mt);font-family:var(--fd);opacity:0.4}
+
+/* TIER LABEL in dex */
+.dex-tier-label{font-family:var(--fd);font-size:0.68rem;color:var(--mt);text-transform:uppercase;letter-spacing:0.05em;padding:0.4rem 0.45rem 0.15rem;opacity:0.6}
+
+/* CELEBRATION */
+.cel{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity 0.2s}
+.cel.on{opacity:1;pointer-events:auto}
+.cc{background:linear-gradient(145deg,#1e2d50,#162040);border:3px solid var(--gd);border-radius:20px;padding:1.5rem 2rem;text-align:center;box-shadow:0 0 60px var(--gdg);transform:scale(0.5);transition:transform 0.45s cubic-bezier(.34,1.56,.64,1);max-width:380px;width:90%}
+.cel.on .cc{transform:scale(1)}
+.cb{font-family:var(--fd);font-size:0.72rem;font-weight:700;color:var(--gd);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.35rem}
+.ciw{width:90px;height:90px;margin:0 auto 0.5rem;border-radius:14px;background:var(--s1);border:2px solid var(--gd);display:flex;align-items:center;justify-content:center;animation:cpulse 1.5s ease infinite}
+@keyframes cpulse{0%,100%{box-shadow:0 0 15px var(--gdg)}50%{box-shadow:0 0 35px var(--gdg)}}
+.ciw svg{width:60px;height:60px}
+.cn{font-family:var(--fd);font-size:1.3rem;font-weight:700;background:linear-gradient(135deg,var(--gd),#fb923c);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:0.2rem}
+.cdef{font-size:0.82rem;color:var(--mt);line-height:1.4;margin-bottom:0.6rem}
+.cprog{font-size:0.78rem;color:var(--gd);font-family:var(--fd);margin-bottom:0.5rem}
+.cdis{font-family:var(--fd);font-weight:600;font-size:0.85rem;background:var(--gd);color:#0c1220;border:none;padding:0.4rem 1.2rem;border-radius:999px;cursor:pointer}
+.cdis:hover{transform:scale(1.05)}
+
+/* TIER UNLOCK CELEBRATION */
+.tu{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);pointer-events:none;opacity:0;transition:opacity 0.3s}
+.tu.on{opacity:1;pointer-events:auto}
+.tuc{background:linear-gradient(145deg,#1a1500,#0f0d00);border:3px solid var(--gd);border-radius:20px;padding:2rem;text-align:center;max-width:400px;box-shadow:0 0 100px var(--gdg);transform:scale(0.5);transition:transform 0.5s cubic-bezier(.34,1.56,.64,1)}
+.tu.on .tuc{transform:scale(1)}
+.tuc h2{font-family:var(--fd);font-size:1.5rem;background:linear-gradient(135deg,var(--gd),#fb923c);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:0.3rem}
+.tuc p{color:var(--mt);font-size:0.88rem;margin-bottom:0.8rem}
+
+/* ALL COMPLETE */
+.allc{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);pointer-events:none;opacity:0;transition:opacity 0.3s}
+.allc.on{opacity:1;pointer-events:auto}
+.allcc{background:linear-gradient(145deg,#2a1a00,#1a1000);border:3px solid var(--gd);border-radius:24px;padding:2.5rem;text-align:center;max-width:480px;box-shadow:0 0 120px var(--gdg);transform:scale(0.5);transition:transform 0.6s cubic-bezier(.34,1.56,.64,1)}
+.allc.on .allcc{transform:scale(1)}
+.allcc h2{font-family:var(--fd);font-size:2rem;background:linear-gradient(135deg,var(--gd),#fb923c,#f97316);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:0.5rem}
+</style>
+</head>
+<body>
+<canvas id="pc" style="position:fixed;inset:0;z-index:999;pointer-events:none"></canvas>
+<div class="cel" id="cel"><div class="cc"><div class="cb">NEW DISCOVERY!</div><div class="ciw"><svg id="cSvg" viewBox="0 0 80 80"></svg></div><div class="cn" id="cNm"></div><div class="cdef" id="cDf"></div><div class="cprog" id="cPr"></div><button class="cdis" id="cDis">Got it!</button></div></div>
+<div class="tu" id="tu"><div class="tuc"><h2 id="tuTitle"></h2><p id="tuDesc"></p><button class="cdis" onclick="closeTU()">Let's go!</button></div></div>
+<div class="allc" id="allc"><div class="allcc"><h2>SHAPE DEX COMPLETE!</h2><p style="color:var(--mt)">You discovered every geometry term. You are a Shape Master!</p><button class="cdis" onclick="document.getElementById('allc').classList.remove('on')">Amazing!</button></div></div>
+
+<div class="top">
+  <h1>Shape Dex</h1>
+  <div class="pw"><div class="pl"><span>Discovered</span><span id="pTxt">0/0</span></div><div class="pb"><div class="pf" id="pFill"></div></div></div>
+  <div class="fc" id="fCnt">0 found</div>
+</div>
+
+<div class="app">
+<div class="ba">
+  <div class="tiers" id="tierNav"></div>
+  <div id="tierContent"></div>
+</div>
+
+<div class="dex">
+  <div class="dh"><h2>Shape Dex</h2><div class="df" id="dFilt"></div></div>
+  <div class="dl" id="dList"></div>
+</div>
+</div>
+
+<script>
+// ================================================================
+// DEX DATA — organized by tier
+// ================================================================
+const TIERS = [
+  {id:'t1',name:'Foundations',desc:'Build points and lines on graph paper to discover line relationships.',color:'#38bdf8',
+   terms:[
+    {id:'point',name:'Point',def:'An exact location in space with no size.',icon:'<circle cx="40" cy="40" r="7" fill="#f87171"/><text x="50" y="31" font-size="11" fill="#fca5a5">A</text>'},
+    {id:'line_segment',name:'Line Segment',def:'Part of a line with two endpoints.',icon:'<line x1="14" y1="60" x2="66" y2="20" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/><circle cx="14" cy="60" r="4" fill="#f87171"/><circle cx="66" cy="20" r="4" fill="#f87171"/>'},
+    {id:'line',name:'Line',def:'A straight path that extends in both directions.',icon:'<line x1="8" y1="58" x2="72" y2="22" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><path d="M 8 58 l 8 -1 l -2 -7" fill="#94a3b8"/><path d="M 72 22 l -8 1 l 2 7" fill="#94a3b8"/>'},
+    {id:'parallel',name:'Parallel Lines',def:'Lines that never cross and stay the same distance apart.',icon:'<line x1="10" y1="28" x2="70" y2="28" stroke="#34d399" stroke-width="3" stroke-linecap="round"/><line x1="10" y1="52" x2="70" y2="52" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>'},
+    {id:'perpendicular',name:'Perpendicular Lines',def:'Lines that intersect to form right angles.',icon:'<line x1="14" y1="40" x2="66" y2="40" stroke="#a78bfa" stroke-width="3"/><line x1="40" y1="14" x2="40" y2="66" stroke="#a78bfa" stroke-width="3"/><path d="M 40 40 L 52 40 L 52 28" fill="none" stroke="#a78bfa" stroke-width="2"/>'},
+    {id:'intersection',name:'Intersection',def:'The point where two lines meet or cross.',icon:'<line x1="12" y1="62" x2="68" y2="18" stroke="#38bdf8" stroke-width="3"/><line x1="12" y1="18" x2="68" y2="62" stroke="#38bdf8" stroke-width="3"/><circle cx="40" cy="40" r="5" fill="#f87171"/>'},
+    {id:'right_angle',name:'Right Angle',def:'An angle measuring exactly 90°.',icon:'<line x1="20" y1="60" x2="20" y2="16" stroke="#a78bfa" stroke-width="3"/><line x1="20" y1="60" x2="64" y2="60" stroke="#a78bfa" stroke-width="3"/><path d="M 32 60 L 32 48 L 20 48" fill="none" stroke="#a78bfa" stroke-width="2"/>'},
+   ]},
+  {id:'t2',name:'Angles',desc:'Use rays meeting at a vertex to classify angles.',color:'#a78bfa',
+   terms:[
+    {id:'angle',name:'Angle',def:'The space formed where two rays meet at a vertex.',icon:'<line x1="16" y1="60" x2="40" y2="16" stroke="#94a3b8" stroke-width="3"/><line x1="16" y1="60" x2="64" y2="60" stroke="#94a3b8" stroke-width="3"/><circle cx="16" cy="60" r="4" fill="#f87171"/>'},
+    {id:'acute_angle',name:'Acute Angle',def:'An angle between 0° and 90°.',icon:'<line x1="16" y1="60" x2="30" y2="16" stroke="#38bdf8" stroke-width="3"/><line x1="16" y1="60" x2="64" y2="60" stroke="#38bdf8" stroke-width="3"/>'},
+    {id:'obtuse_angle',name:'Obtuse Angle',def:'An angle between 90° and 180°.',icon:'<line x1="50" y1="58" x2="12" y2="58" stroke="#34d399" stroke-width="3"/><line x1="50" y1="58" x2="66" y2="18" stroke="#34d399" stroke-width="3"/>'},
+   ]},
+  {id:'t3',name:'Triangles',desc:'3 edges + 3 vertices = triangles. Classify by angles and sides.',color:'#34d399',
+   terms:[
+    {id:'triangle',name:'Triangle',def:'A polygon with 3 sides, 3 vertices, 3 angles.',icon:'<polygon points="40,12 12,68 68,68" fill="none" stroke="#38bdf8" stroke-width="3"/>'},
+    {id:'acute_tri',name:'Acute Triangle',def:'All angles less than 90°.',icon:'<polygon points="40,10 14,68 66,68" fill="none" stroke="#38bdf8" stroke-width="3"/>'},
+    {id:'right_tri',name:'Right Triangle',def:'Exactly one 90° angle.',icon:'<polygon points="14,68 14,14 68,68" fill="none" stroke="#a78bfa" stroke-width="3"/>'},
+    {id:'obtuse_tri',name:'Obtuse Triangle',def:'One angle greater than 90°.',icon:'<polygon points="8,65 72,65 50,18" fill="none" stroke="#34d399" stroke-width="3"/>'},
+    {id:'equilateral',name:'Equilateral Triangle',def:'3 equal sides, three 60° angles.',icon:'<polygon points="40,10 12,68 68,68" fill="none" stroke="#fbbf24" stroke-width="3"/>'},
+    {id:'isosceles',name:'Isosceles Triangle',def:'At least two equal sides.',icon:'<polygon points="40,10 16,68 64,68" fill="none" stroke="#fb923c" stroke-width="3"/>'},
+    {id:'scalene',name:'Scalene Triangle',def:'Three unequal sides.',icon:'<polygon points="12,66 68,66 55,14" fill="none" stroke="#f87171" stroke-width="3"/>'},
+   ]},
+  {id:'t4',name:'Quadrilaterals',desc:'4 sides. Parallel sides, right angles, equal sides — the full family.',color:'#fbbf24',
+   terms:[
+    {id:'quadrilateral',name:'Quadrilateral',def:'Any polygon with exactly 4 sides.',icon:'<polygon points="18,14 62,18 66,64 12,58" fill="none" stroke="#94a3b8" stroke-width="3"/>'},
+    {id:'trapezoid',name:'Trapezoid',def:'At least one pair of parallel sides.',icon:'<polygon points="24,18 56,18 68,62 12,62" fill="none" stroke="#38bdf8" stroke-width="3"/>'},
+    {id:'parallelogram',name:'Parallelogram',def:'2 pairs of parallel sides.',icon:'<polygon points="16,62 30,18 64,18 50,62" fill="none" stroke="#a78bfa" stroke-width="3"/>'},
+    {id:'rectangle',name:'Rectangle',def:'4 right angles, opposite sides congruent.',icon:'<rect x="10" y="20" width="60" height="40" fill="none" stroke="#34d399" stroke-width="3" rx="1"/>'},
+    {id:'rhombus',name:'Rhombus',def:'4 equal sides.',icon:'<polygon points="40,10 68,40 40,70 12,40" fill="none" stroke="#fbbf24" stroke-width="3"/>'},
+    {id:'square',name:'Square',def:'4 equal sides and 4 right angles.',icon:'<rect x="16" y="16" width="48" height="48" fill="none" stroke="#f59e0b" stroke-width="3" rx="1"/>'},
+    {id:'composite',name:'Composite Figure',def:'A figure made from simpler shapes combined.',icon:'<rect x="10" y="28" width="36" height="36" fill="none" stroke="#a78bfa" stroke-width="2"/><rect x="46" y="28" width="22" height="22" fill="none" stroke="#38bdf8" stroke-width="2"/>'},
+   ]},
+  {id:'t5',name:'3D Solids',desc:'Faces, edges, vertices in three dimensions.',color:'#fb923c',
+   terms:[
+    {id:'face',name:'Face',def:'A flat surface of a 3D solid.',icon:'<polygon points="14,54 42,54 42,26 14,26" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="2"/>'},
+    {id:'base',name:'Base',def:'The bottom face used to name a 3D figure.',icon:'<polygon points="12,55 52,55 62,38 22,38" fill="rgba(56,189,248,0.3)" stroke="#38bdf8" stroke-width="2.5"/>'},
+    {id:'apex',name:'Apex',def:'Point furthest from the base where faces meet.',icon:'<circle cx="40" cy="18" r="7" fill="#f87171" opacity="0.6" stroke="#f87171" stroke-width="2"/><line x1="18" y1="62" x2="40" y2="18" stroke="#94a3b8" stroke-width="2"/><line x1="62" y1="62" x2="40" y2="18" stroke="#94a3b8" stroke-width="2"/>'},
+    {id:'cube',name:'Cube',def:'6 congruent square faces.',icon:'<polygon points="14,54 42,54 42,26 14,26" fill="none" stroke="#38bdf8" stroke-width="2"/><polygon points="42,54 62,42 62,14 42,26" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="14" y1="26" x2="34" y2="14" stroke="#38bdf8" stroke-width="2"/><line x1="34" y1="14" x2="62" y2="14" stroke="#38bdf8" stroke-width="2"/>'},
+    {id:'rect_prism',name:'Rectangular Prism',def:'6 rectangular faces.',icon:'<polygon points="10,56 48,56 48,28 10,28" fill="none" stroke="#a78bfa" stroke-width="2"/><polygon points="48,56 66,44 66,16 48,28" fill="none" stroke="#a78bfa" stroke-width="2"/><line x1="10" y1="28" x2="28" y2="16" stroke="#a78bfa" stroke-width="2"/><line x1="28" y1="16" x2="66" y2="16" stroke="#a78bfa" stroke-width="2"/>'},
+    {id:'tri_prism',name:'Triangular Prism',def:'2 triangular bases, 3 rectangular faces.',icon:'<polygon points="14,62 48,62 31,22" fill="none" stroke="#34d399" stroke-width="2"/><line x1="14" y1="62" x2="30" y2="52" stroke="#34d399" stroke-width="2"/><line x1="48" y1="62" x2="64" y2="52" stroke="#34d399" stroke-width="2"/><line x1="31" y1="22" x2="47" y2="12" stroke="#34d399" stroke-width="2"/>'},
+    {id:'sq_pyramid',name:'Square Pyramid',def:'Square base, 4 triangular faces, 1 apex.',icon:'<polygon points="16,58 56,58 64,38 24,38" fill="none" stroke="#fbbf24" stroke-width="2"/><line x1="16" y1="58" x2="40" y2="12" stroke="#fbbf24" stroke-width="2"/><line x1="56" y1="58" x2="40" y2="12" stroke="#fbbf24" stroke-width="2"/><line x1="64" y1="38" x2="40" y2="12" stroke="#fbbf24" stroke-width="2"/><line x1="24" y1="38" x2="40" y2="12" stroke="#fbbf24" stroke-width="2"/>'},
+    {id:'tri_pyramid',name:'Triangular Pyramid',def:'All 4 faces are triangles. Also: tetrahedron.',icon:'<polygon points="18,62 58,62 45,35" fill="none" stroke="#fb923c" stroke-width="2"/><line x1="18" y1="62" x2="38" y2="14" stroke="#fb923c" stroke-width="2"/><line x1="58" y1="62" x2="38" y2="14" stroke="#fb923c" stroke-width="2"/><line x1="45" y1="35" x2="38" y2="14" stroke="#fb923c" stroke-width="2"/>'},
+    {id:'cylinder',name:'Cylinder',def:'2 parallel circular bases, 1 curved surface.',icon:'<ellipse cx="40" cy="22" rx="22" ry="8" fill="none" stroke="#38bdf8" stroke-width="2"/><ellipse cx="40" cy="58" rx="22" ry="8" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="18" y1="22" x2="18" y2="58" stroke="#38bdf8" stroke-width="2"/><line x1="62" y1="22" x2="62" y2="58" stroke="#38bdf8" stroke-width="2"/>'},
+    {id:'cone',name:'Cone',def:'1 circular base tapering to an apex.',icon:'<ellipse cx="40" cy="60" rx="22" ry="7" fill="none" stroke="#a78bfa" stroke-width="2"/><line x1="18" y1="60" x2="40" y2="14" stroke="#a78bfa" stroke-width="2"/><line x1="62" y1="60" x2="40" y2="14" stroke="#a78bfa" stroke-width="2"/>'},
+    {id:'sphere',name:'Sphere',def:'Every surface point same distance from center.',icon:'<circle cx="40" cy="40" r="24" fill="none" stroke="#34d399" stroke-width="2"/><ellipse cx="40" cy="40" rx="24" ry="8" fill="none" stroke="#34d399" stroke-width="1.5" opacity="0.4"/>'},
+    {id:'volume',name:'Volume',def:'Cubic units needed to fill a solid.',icon:'<text x="12" y="50" font-size="28" fill="#fbbf24" font-family="Fredoka" font-weight="700">V</text>'},
+    {id:'formula',name:'Formula',def:'A rule using symbols to relate quantities.',icon:'<text x="6" y="48" font-size="20" fill="#a78bfa" font-family="Fredoka" font-weight="700">l×w</text>'},
+   ]},
+];
+
+const ALL_TERMS=[];TIERS.forEach(t=>t.terms.forEach(tm=>{tm.tier=t.id;ALL_TERMS.push(tm)}));
+const TOTAL=ALL_TERMS.length;
+let found=new Set();
+let curTier='t1';
+let celebQ=[];
+
+// ================================================================
+// PARTICLES
+// ================================================================
+const pc=document.getElementById('pc'),px=pc.getContext('2d');let parts=[];
+function rsz(){pc.width=innerWidth;pc.height=innerHeight}addEventListener('resize',rsz);rsz();
+function boom(x,y,n=60){const c=['#f59e0b','#fb923c','#fbbf24','#38bdf8','#a78bfa','#34d399','#f87171','#fff'];for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,sp=2+Math.random()*7;parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,sz:2+Math.random()*5,c:c[~~(Math.random()*c.length)],l:1,d:0.012+Math.random()*0.02,r:Math.random()*6})}}
+function aprt(){px.clearRect(0,0,pc.width,pc.height);parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.14;p.l-=p.d;if(p.l<=0)return false;px.globalAlpha=p.l;px.fillStyle=p.c;px.beginPath();px.arc(p.x,p.y,p.sz,0,Math.PI*2);px.fill();return true});if(parts.length)requestAnimationFrame(aprt)}
+
+// ================================================================
+// CAPTURE + CELEBRATION
+// ================================================================
+function cap(id){
+  if(found.has(id))return false;
+  found.add(id);updProg();renderDex();
+  const e=ALL_TERMS.find(t=>t.id===id);
+  if(e)celebQ.push(e);
+  return true;
+}
+function processCeleb(){
+  if(celebQ.length===0){checkTierUnlock();return}
+  const e=celebQ.shift();
+  const cx=innerWidth/2,cy=innerHeight/2;
+  boom(cx,cy,70);boom(cx-80,cy,25);boom(cx+80,cy,25);requestAnimationFrame(aprt);
+  document.getElementById('cNm').textContent=e.name;
+  document.getElementById('cDf').textContent=e.def;
+  document.getElementById('cSvg').innerHTML=e.icon;
+  document.getElementById('cPr').textContent=`${found.size} / ${TOTAL} discovered`;
+  document.getElementById('cel').classList.add('on');
+}
+document.getElementById('cDis').onclick=()=>{document.getElementById('cel').classList.remove('on');setTimeout(processCeleb,250)};
+
+function checkTierUnlock(){
+  // Check if a tier just got fully completed → unlock next
+  TIERS.forEach((t,i)=>{
+    if(i<TIERS.length-1 && isTierCleared(t.id) && !isTierOpen(TIERS[i+1].id)){
+      // This means the next tier just became available
+      // But we only celebrate if they weren't already there
+    }
+  });
+  renderTierNav();
+  if(found.size===TOTAL){
+    setTimeout(()=>{document.getElementById('allc').classList.add('on');boom(innerWidth/2,innerHeight/2,150);requestAnimationFrame(aprt)},500);
+  }
+}
+
+function isTierCleared(tid){const t=TIERS.find(x=>x.id===tid);return t&&t.terms.every(tm=>found.has(tm.id))}
+function isTierOpen(tid){const idx=TIERS.findIndex(x=>x.id===tid);if(idx===0)return true;return isTierCleared(TIERS[idx-1].id)}
+
+function updProg(){
+  document.getElementById('pTxt').textContent=`${found.size}/${TOTAL}`;
+  document.getElementById('pFill').style.width=`${(found.size/TOTAL*100).toFixed(1)}%`;
+  document.getElementById('fCnt').textContent=`${found.size} found`;
+}
+
+// ================================================================
+// TIER NAV
+// ================================================================
+function renderTierNav(){
+  const nav=document.getElementById('tierNav');nav.innerHTML='';
+  TIERS.forEach(t=>{
+    const open=isTierOpen(t.id),cleared=isTierCleared(t.id);
+    const btn=document.createElement('button');
+    let cls='tier-btn';
+    if(t.id===curTier)cls+=' active';
+    if(!open)cls+=' locked';
+    if(cleared)cls+=' cleared';
+    btn.className=cls;
+    const icon=!open?'<span class="lock-icon">🔒</span>':cleared?'<span class="check-icon">✓</span>':'';
+    btn.innerHTML=`${icon} ${t.name}`;
+    btn.onclick=()=>{if(!open)return;curTier=t.id;renderTierNav();renderTierContent()};
+    nav.appendChild(btn);
+  });
+}
+function renderTierContent(){
+  const el=document.getElementById('tierContent');el.innerHTML='';
+  const t=TIERS.find(x=>x.id===curTier);
+  if(!isTierOpen(t.id)){
+    const prev=TIERS[TIERS.findIndex(x=>x.id===t.id)-1];
+    el.innerHTML=`<div class="card tier-gate"><div class="gate-icon">🔒</div><h3>Locked</h3><p>Complete <b>${prev.name}</b> first to unlock ${t.name}!</p></div>`;
+    return;
+  }
+  const remaining=t.terms.filter(tm=>!found.has(tm.id)).length;
+  if(t.id==='t1')renderT1(el,t);
+  else if(t.id==='t2')renderT2(el,t);
+  else if(t.id==='t3')renderT3(el,t);
+  else if(t.id==='t4')renderT4(el,t);
+  else if(t.id==='t5')renderT5(el,t);
+}
+
+// ================================================================
+// TIER 1: FOUNDATIONS — graph paper build mode
+// ================================================================
+let t1Points=[];
+let t1Segments=[];
+let t1SelectedPoint=-1;
+
+function renderT1(el,tier){
+  el.innerHTML=`<div class="card">
+    <p class="instr"><b>Tier 1: Foundations</b> — Click graph intersections to place points. Click two points to connect a segment. Build parallel lines, perpendicular lines, and a right angle to clear this tier.</p>
+    <div class="build-canvas" style="cursor:crosshair">
+      <svg id="t1svg" viewBox="0 0 360 260"></svg>
+    </div>
+    <p style="font-size:0.75rem;color:var(--mt);margin-top:0.4rem">Tip: make one horizontal segment and one vertical segment that share a point to discover perpendicular lines and a right angle.</p>
+    <div class="sgrid" id="t1grid" style="margin-top:0.5rem"></div>
+  </div>`;
+
+  const svg=document.getElementById('t1svg');
+  const grid=document.getElementById('t1grid');
+  const step=20;
+  const pad=20;
+
+  function pointKey(p){return `${p.x},${p.y}`;}
+  function samePoint(a,b){return a.x===b.x&&a.y===b.y;}
+  function segDir(s){
+    const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y;
+    const g=gcd(Math.abs(dx),Math.abs(dy))||1;
+    let ux=dx/g,uy=dy/g;
+    if(ux<0||(ux===0&&uy<0)){ux*=-1;uy*=-1;}
+    return {ux,uy};
+  }
+  function gcd(a,b){while(b){const t=b;b=a%b;a=t;}return a;}
+  function hasSegment(a,b){
+    return t1Segments.some(s=>(samePoint(s.a,a)&&samePoint(s.b,b))||(samePoint(s.a,b)&&samePoint(s.b,a)));
+  }
+  function updateDiscoveries(){
+    if(t1Points.length>0) cap('point');
+    if(t1Segments.length>0){cap('line_segment');cap('line');}
+
+    let hasParallel=false,hasPerp=false,hasIntersect=false;
+    for(let i=0;i<t1Segments.length;i++){
+      for(let j=i+1;j<t1Segments.length;j++){
+        const s1=t1Segments[i],s2=t1Segments[j];
+        const d1=segDir(s1),d2=segDir(s2);
+        if(d1.ux===d2.ux&&d1.uy===d2.uy) hasParallel=true;
+        if(d1.ux*d2.ux+d1.uy*d2.uy===0) hasPerp=true;
+        if(samePoint(s1.a,s2.a)||samePoint(s1.a,s2.b)||samePoint(s1.b,s2.a)||samePoint(s1.b,s2.b)) hasIntersect=true;
+      }
+    }
+    if(hasParallel) cap('parallel');
+    if(hasPerp){cap('perpendicular');cap('right_angle');}
+    if(hasIntersect) cap('intersection');
+  }
+
+  function draw(){
+    let s='';
+    for(let x=pad;x<=340;x+=step){
+      s+=`<line x1="${x}" y1="${pad}" x2="${x}" y2="240" stroke="var(--grid)" stroke-width="1" opacity="0.55"/>`;
+    }
+    for(let y=pad;y<=240;y+=step){
+      s+=`<line x1="${pad}" y1="${y}" x2="340" y2="${y}" stroke="var(--grid)" stroke-width="1" opacity="0.55"/>`;
+    }
+    t1Segments.forEach((seg,idx)=>{
+      s+=`<line x1="${seg.a.x}" y1="${seg.a.y}" x2="${seg.b.x}" y2="${seg.b.y}" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>`;
+    });
+    t1Points.forEach((p,idx)=>{
+      const sel=idx===t1SelectedPoint;
+      s+=`<circle cx="${p.x}" cy="${p.y}" r="${sel?7:5}" fill="${sel?'#fbbf24':'#f87171'}"/>`;
+    });
+    svg.innerHTML=s;
+  }
+
+  function renderGrid(){
+    grid.innerHTML='';
+    tier.terms.forEach(tm=>{
+      const d=document.createElement('div');
+      d.className='scard'+(found.has(tm.id)?' captured':'');
+      d.innerHTML=`<svg viewBox="0 0 80 80">${tm.icon}</svg><div class="sn">${tm.name}</div>`;
+      grid.appendChild(d);
+    });
+  }
+
+  svg.addEventListener('click',(e)=>{
+    const r=svg.getBoundingClientRect();
+    const x=((e.clientX-r.left)/r.width)*360;
+    const y=((e.clientY-r.top)/r.height)*260;
+    const gx=Math.round((x-pad)/step)*step+pad;
+    const gy=Math.round((y-pad)/step)*step+pad;
+    if(gx<pad||gx>340||gy<pad||gy>240) return;
+    const hitIdx=t1Points.findIndex(p=>Math.hypot(p.x-gx,p.y-gy)<6);
+    if(hitIdx>=0){
+      if(t1SelectedPoint===-1){
+        t1SelectedPoint=hitIdx;
+      } else if(t1SelectedPoint===hitIdx){
+        t1SelectedPoint=-1;
+      } else {
+        const a=t1Points[t1SelectedPoint],b=t1Points[hitIdx];
+        if(!hasSegment(a,b)) t1Segments.push({a:{...a},b:{...b}});
+        t1SelectedPoint=-1;
+      }
+    } else {
+      t1Points.push({x:gx,y:gy});
+      t1SelectedPoint=t1Points.length-1;
+    }
+    updateDiscoveries();
+    draw();
+    renderGrid();
+    processCeleb();
+  });
+
+  updateDiscoveries();
+  draw();
+  renderGrid();
+}
+
+// ================================================================
+// TIER 2: ANGLES — interactive angle builder
+// ================================================================
+let angDeg=45,angDragging=false;
+function renderT2(el,tier){
+  el.innerHTML=`<div class="card">
+    <p class="instr"><b>Tier 2: Angles</b> — <b>Drag the ray</b> to build different angle sizes. When you create an acute, right, or obtuse angle, it gets captured!</p>
+    <div class="build-canvas" style="cursor:default">
+      <div class="angle-builder" id="angBuilder">
+        <svg id="angSvg" viewBox="0 0 360 240"></svg>
+        <div class="angle-readout" id="angRead">45°</div>
+        <div class="angle-label acute" id="angLabel">Acute Angle</div>
+      </div>
+    </div>
+    <p style="font-size:0.75rem;color:var(--mt);margin-top:0.4rem">Drag the blue dot to change the angle. Try to make exactly 90°!</p>
+    <div class="sgrid" id="t2grid" style="margin-top:0.5rem"></div>
+  </div>`;
+  
+  const svg=document.getElementById('angSvg');
+  const read=document.getElementById('angRead');
+  const label=document.getElementById('angLabel');
+  const builder=document.getElementById('angBuilder');
+  
+  function drawAngle(){
+    const cx=60,cy=190,rayLen=160;
+    const rad=angDeg*Math.PI/180;
+    const ex=cx+rayLen,ey=cy;
+    const rx=cx+rayLen*Math.cos(-rad),ry=cy+rayLen*Math.sin(-rad);
+    // Arc
+    const arcR=40;
+    const ax1=cx+arcR,ay1=cy;
+    const ax2=cx+arcR*Math.cos(-rad),ay2=cy+arcR*Math.sin(-rad);
+    const large=angDeg>180?1:0;
+    const fill=angDeg<90?'rgba(56,189,248,0.15)':angDeg<=92?'rgba(167,139,250,0.15)':'rgba(52,211,153,0.15)';
+    const sc=angDeg<90?'#38bdf8':angDeg<=92?'#a78bfa':'#34d399';
+    let s=`<path d="M ${cx} ${cy} L ${ax1} ${ay1} A ${arcR} ${arcR} 0 ${large} 0 ${ax2} ${ay2} Z" fill="${fill}" stroke="${sc}" stroke-width="2"/>`;
+    s+=`<line x1="${cx}" y1="${cy}" x2="${ex}" y2="${ey}" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>`;
+    s+=`<line x1="${cx}" y1="${cy}" x2="${rx}" y2="${ry}" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>`;
+    s+=`<circle cx="${cx}" cy="${cy}" r="5" fill="#f87171"/>`;
+    s+=`<circle cx="${rx}" cy="${ry}" r="10" fill="${sc}" opacity="0.8" style="cursor:grab"/>`;
+    // Right angle mark if ~90
+    if(angDeg>=88&&angDeg<=92){
+      const sz=14;
+      s+=`<path d="M ${cx+sz} ${cy} L ${cx+sz} ${cy-sz} L ${cx} ${cy-sz}" fill="none" stroke="#a78bfa" stroke-width="2.5"/>`;
+    }
+    svg.innerHTML=s;
+    read.textContent=`${Math.round(angDeg)}°`;
+    
+    let type,cls;
+    if(angDeg<88){type='Acute Angle';cls='acute'}
+    else if(angDeg<=92){type='Right Angle (90°!)';cls='right'}
+    else{type='Obtuse Angle';cls='obtuse'}
+    label.textContent=type;label.className='angle-label '+cls;
+    
+    // Auto-capture
+    if(angDeg>5 && angDeg<88){cap('acute_angle');cap('angle')}
+    if(angDeg>=88 && angDeg<=92){cap('right_angle');cap('angle')}
+    if(angDeg>92 && angDeg<175){cap('obtuse_angle');cap('angle')}
+    processCeleb();
+    renderT2Grid();
+  }
+  
+  function getPos(e){
+    const r=builder.getBoundingClientRect();
+    const scaleX=360/r.width,scaleY=240/r.height;
+    const touch=e.touches?e.touches[0]:e;
+    return{x:(touch.clientX-r.left)*scaleX,y:(touch.clientY-r.top)*scaleY};
+  }
+  
+  builder.addEventListener('pointerdown',e=>{angDragging=true;handleDrag(e)});
+  builder.addEventListener('pointermove',e=>{if(angDragging)handleDrag(e)});
+  builder.addEventListener('pointerup',()=>angDragging=false);
+  builder.addEventListener('pointerleave',()=>angDragging=false);
+  
+  function handleDrag(e){
+    const p=getPos(e);
+    const cx=60,cy=190;
+    const dx=p.x-cx,dy=p.y-cy;
+    let deg=Math.atan2(-dy,dx)*180/Math.PI;
+    if(deg<0)deg+=360;
+    deg=Math.max(5,Math.min(175,deg));
+    angDeg=deg;drawAngle();
+  }
+  
+  drawAngle();
+  renderT2Grid();
+  
+  function renderT2Grid(){
+    const grid=document.getElementById('t2grid');if(!grid)return;
+    grid.innerHTML='';
+    tier.terms.forEach(tm=>{
+      const d=document.createElement('div');
+      d.className='scard'+(found.has(tm.id)?' captured':'');
+      d.innerHTML=`<svg viewBox="0 0 80 80">${tm.icon}</svg><div class="sn">${tm.name}</div>`;
+      grid.appendChild(d);
+    });
+  }
+}
+
+// ================================================================
+// TIER 3: TRIANGLES — attribute builder
+// ================================================================
+let triAng='acute',triSide='scalene';
+function renderT3(el,tier){
+  el.innerHTML=`<div class="card">
+    <p class="instr"><b>Tier 3: Triangles</b> — Pick angle type and side lengths. Every combo you build gets captured!</p>
+    <div class="attr-group"><h4>Angle Type</h4><div class="pills" id="t3ang"></div></div>
+    <div class="attr-group"><h4>Side Lengths</h4><div class="pills" id="t3side"></div></div>
+    <div class="cnote" id="t3note"></div>
+    <div class="build-canvas no-cursor"><svg id="t3svg" viewBox="0 0 360 240"></svg></div>
+    <div class="ctags" id="t3tags"></div>
+    <div class="sgrid" id="t3grid" style="margin-top:0.6rem"></div>
+  </div>`;
+  
+  function mkPill(parent,group,val,label,sel=false){
+    const d=document.createElement('div');d.className='pill'+(sel?' on':'');d.dataset.g=group;d.dataset.v=val;
+    d.textContent=label;
+    d.onclick=()=>{
+      if(d.classList.contains('disabled'))return;
+      parent.querySelectorAll('.pill').forEach(p=>p.classList.remove('on'));
+      d.classList.add('on');
+      if(group==='ta')triAng=val; else triSide=val;
+      t3Update();
+    };
+    parent.appendChild(d);
+  }
+  const ap=document.getElementById('t3ang'),sp=document.getElementById('t3side');
+  mkPill(ap,'ta','acute','All acute',true);mkPill(ap,'ta','right','One right angle');mkPill(ap,'ta','obtuse','One obtuse');
+  mkPill(sp,'ts','scalene','All different',true);mkPill(sp,'ts','isosceles','2 equal');mkPill(sp,'ts','equilateral','All 3 equal');
+  triAng='acute';triSide='scalene';
+  t3Update();
+}
+
+function t3Update(){
+  const note=document.getElementById('t3note');note.classList.remove('show');
+  if(triSide==='equilateral'){
+    triAng='acute';
+    document.querySelectorAll('#t3ang .pill').forEach(p=>{
+      if(p.dataset.v!=='acute'){p.classList.add('disabled');p.classList.remove('on')}
+      else{p.classList.remove('disabled');p.classList.add('on')}
+    });
+    note.textContent='Equilateral → all angles must be 60° (acute)!';note.classList.add('show');
+  } else {
+    document.querySelectorAll('#t3ang .pill').forEach(p=>p.classList.remove('disabled'));
+  }
+  
+  // Draw
+  const svg=document.getElementById('t3svg');
+  let coords;
+  if(triSide==='equilateral') coords=[[180,30],[90,200],[270,200]];
+  else if(triSide==='isosceles'){
+    if(triAng==='right') coords=[[100,200],[180,40],[260,200]];
+    else if(triAng==='obtuse') coords=[[180,35],[115,200],[245,200]];
+    else coords=[[180,35],[105,200],[255,200]];
+  } else {
+    if(triAng==='right') coords=[[60,200],[60,50],[290,200]];
+    else if(triAng==='obtuse') coords=[[40,195],[300,195],[175,55]];
+    else coords=[[80,200],[270,200],[195,40]];
+  }
+  const pts=coords.map(c=>c.join(',')).join(' ');
+  let s=`<polygon points="${pts}" fill="rgba(56,189,248,0.06)" stroke="#94a3b8" stroke-width="3" stroke-linejoin="round"/>`;
+  coords.forEach((c,i)=>{s+=`<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#f87171"/>`;s+=`<text x="${c[0]+7}" y="${c[1]-5}" font-size="11" fill="#fca5a5">${'ABC'[i]}</text>`});
+  if(triAng==='right'){
+    const v=coords[0],f=coords[2],t=coords[1];
+    const sz=12,v1x=f[0]-v[0],v1y=f[1]-v[1],v2x=t[0]-v[0],v2y=t[1]-v[1];
+    const l1=Math.hypot(v1x,v1y)||1,l2=Math.hypot(v2x,v2y)||1;
+    s+=`<path d="M ${v[0]+v1x/l1*sz} ${v[1]+v1y/l1*sz} L ${v[0]+v1x/l1*sz+v2x/l2*sz} ${v[1]+v1y/l1*sz+v2y/l2*sz} L ${v[0]+v2x/l2*sz} ${v[1]+v2y/l2*sz}" fill="none" stroke="#a78bfa" stroke-width="2"/>`;
+  }
+  if(triSide==='equilateral'||triSide==='isosceles'){
+    const mk=(a,b,n)=>{const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],ln=Math.hypot(dx,dy)||1,nx=(-dy/ln)*7,ny=(dx/ln)*7,ux=dx/ln,uy=dy/ln;let r='';for(let i=0;i<n;i++){const o=(i-(n-1)/2)*5;r+=`<line x1="${mx-nx+ux*o}" y1="${my-ny+uy*o}" x2="${mx+nx+ux*o}" y2="${my+ny+uy*o}" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>`}return r};
+    if(triSide==='equilateral'){for(let i=0;i<3;i++)s+=mk(coords[i],coords[(i+1)%3],1)}
+    else{s+=mk(coords[0],coords[1],2);s+=mk(coords[0],coords[2],2);s+=mk(coords[1],coords[2],1)}
+  }
+  svg.innerHTML=s;
+  
+  // Classify + capture
+  const classes=[];
+  cap('triangle');
+  if(triSide==='equilateral'){
+    cap('equilateral');cap('isosceles');cap('acute_tri');
+    classes.push({n:'Equilateral Triangle',l:0},{n:'Isosceles Triangle',l:1},{n:'Acute Triangle',l:1},{n:'Triangle',l:2});
+  } else {
+    if(triAng==='acute'){cap('acute_tri');classes.push({n:'Acute Triangle',l:0})}
+    else if(triAng==='right'){cap('right_tri');classes.push({n:'Right Triangle',l:0})}
+    else{cap('obtuse_tri');classes.push({n:'Obtuse Triangle',l:0})}
+    if(triSide==='isosceles'){cap('isosceles');classes.push({n:'Isosceles Triangle',l:0})}
+    else{cap('scalene');classes.push({n:'Scalene Triangle',l:0})}
+    classes.push({n:'Triangle',l:2});
+  }
+  const tags=document.getElementById('t3tags');tags.innerHTML='';
+  classes.forEach((c,i)=>{const sp=document.createElement('span');sp.className=`ct l${Math.min(c.l,3)}`;sp.textContent=c.n;sp.style.animationDelay=i*0.08+'s';tags.appendChild(sp)});
+  
+  processCeleb();
+  // Grid
+  const grid=document.getElementById('t3grid');grid.innerHTML='';
+  TIERS[2].terms.forEach(tm=>{
+    const d=document.createElement('div');d.className='scard'+(found.has(tm.id)?' captured':'');
+    d.innerHTML=`<svg viewBox="0 0 80 80">${tm.icon}</svg><div class="sn">${tm.name}</div>`;
+    grid.appendChild(d);
+  });
+}
+
+// ================================================================
+// TIER 4: QUADRILATERALS — full attribute builder
+// ================================================================
+let qPar=0,qRight=false,qEqual=false;
+function renderT4(el,tier){
+  el.innerHTML=`<div class="card">
+    <p class="instr"><b>Tier 4: Quadrilaterals</b> — Choose attributes. Watch the classification hierarchy build as you add parallel sides, right angles, or equal sides!</p>
+    <div class="attr-group"><h4>Parallel Sides</h4><div class="pills" id="q4par"></div></div>
+    <div class="attr-group"><h4>Angles</h4><div class="pills" id="q4ang"></div></div>
+    <div class="attr-group"><h4>Side Lengths</h4><div class="pills" id="q4eq"></div></div>
+    <div class="cnote" id="q4note"></div>
+    <div class="build-canvas no-cursor"><svg id="q4svg" viewBox="0 0 360 260"></svg></div>
+    <div class="dtog"><label><input type="checkbox" id="q4dV" checked> Vertices</label><label><input type="checkbox" id="q4dP"> ∥ marks</label><label><input type="checkbox" id="q4dR"> 90° marks</label><label><input type="checkbox" id="q4dT"> Equal ticks</label></div>
+    <div class="ctags" id="q4tags"></div>
+    <div class="wb" id="q4why"><h4>Why these names?</h4><div id="q4wl"></div></div>
+    <div class="sgrid" id="q4grid" style="margin-top:0.6rem"></div>
+  </div>`;
+
+  function mkP(par,g,v,lbl,sel=false){
+    const d=document.createElement('div');d.className='pill'+(sel?' on':'');d.dataset.g=g;d.dataset.v=v;d.textContent=lbl;
+    d.onclick=()=>{
+      if(g==='qr'||g==='qe'){d.classList.toggle('on')}
+      else{par.querySelectorAll('.pill').forEach(p=>p.classList.remove('on'));d.classList.add('on')}
+      readQ();q4Update();
+    };
+    par.appendChild(d);
+  }
+  mkP(document.getElementById('q4par'),'qp','0','None',true);
+  mkP(document.getElementById('q4par'),'qp','1','1 pair ∥');
+  mkP(document.getElementById('q4par'),'qp','2','2 pairs ∥');
+  mkP(document.getElementById('q4ang'),'qr','1','All right angles (90°)');
+  mkP(document.getElementById('q4eq'),'qe','1','All sides equal');
+  qPar=0;qRight=false;qEqual=false;
+  ['q4dV','q4dP','q4dR','q4dT'].forEach(id=>document.getElementById(id).addEventListener('change',q4Draw));
+  q4Update();
+}
+
+function readQ(){
+  const pp=document.querySelector('#q4par .pill.on');qPar=pp?+pp.dataset.v:0;
+  qRight=!!document.querySelector('#q4ang .pill.on');
+  qEqual=!!document.querySelector('#q4eq .pill.on');
+}
+
+function q4Update(){
+  const note=document.getElementById('q4note');note.classList.remove('show');
+  if(qRight&&qPar<2){qPar=2;document.querySelectorAll('#q4par .pill').forEach(p=>p.classList.remove('on'));document.querySelector('#q4par .pill[data-v="2"]').classList.add('on');note.textContent='Right angles → must have 2 pairs of parallel sides!';note.classList.add('show')}
+  if(qEqual&&qPar<2){qPar=2;document.querySelectorAll('#q4par .pill').forEach(p=>p.classList.remove('on'));document.querySelector('#q4par .pill[data-v="2"]').classList.add('on');note.textContent='Equal sides → must have 2 pairs of parallel sides!';note.classList.add('show')}
+  
+  const classes=[],whys=[];
+  cap('quadrilateral');
+  if(qRight&&qEqual){
+    cap('square');cap('rhombus');cap('rectangle');cap('parallelogram');cap('trapezoid');
+    classes.push({n:'Square',l:0},{n:'Rhombus',l:1},{n:'Rectangle',l:1},{n:'Parallelogram',l:2},{n:'Trapezoid',l:3},{n:'Quadrilateral',l:3});
+    whys.push({t:'★ Square',w:'4 equal sides + 4 right angles',p:true},{t:'Also a Rhombus',w:'has 4 equal sides ✓',p:true},{t:'Also a Rectangle',w:'has 4 right angles ✓',p:true},{t:'Also a Parallelogram',w:'2 pairs of parallel sides ✓',p:true},{t:'Also a Trapezoid',w:'at least 1 pair of parallel sides ✓',p:true});
+  } else if(qRight){
+    cap('rectangle');cap('parallelogram');cap('trapezoid');
+    classes.push({n:'Rectangle',l:0},{n:'Parallelogram',l:1},{n:'Trapezoid',l:2},{n:'Quadrilateral',l:3});
+    whys.push({t:'★ Rectangle',w:'4 right angles, sides not all equal',p:true},{t:'Also a Parallelogram',w:'2 pairs ∥ ✓',p:true},{t:'Also a Trapezoid',w:'at least 1 pair ∥ ✓',p:true},{t:'Not a Rhombus',w:'sides are NOT all equal',p:false},{t:'Not a Square',w:'needs equal sides too',p:false});
+  } else if(qEqual&&qPar===2){
+    cap('rhombus');cap('parallelogram');cap('trapezoid');
+    classes.push({n:'Rhombus',l:0},{n:'Parallelogram',l:1},{n:'Trapezoid',l:2},{n:'Quadrilateral',l:3});
+    whys.push({t:'★ Rhombus',w:'4 equal sides, no right angles',p:true},{t:'Also a Parallelogram',w:'2 pairs ∥ ✓',p:true},{t:'Also a Trapezoid',w:'at least 1 pair ∥ ✓',p:true},{t:'Not a Rectangle',w:'no right angles',p:false},{t:'Not a Square',w:'needs right angles too',p:false});
+  } else if(qPar===2){
+    cap('parallelogram');cap('trapezoid');
+    classes.push({n:'Parallelogram',l:0},{n:'Trapezoid',l:1},{n:'Quadrilateral',l:3});
+    whys.push({t:'★ Parallelogram',w:'2 pairs of parallel sides',p:true},{t:'Also a Trapezoid',w:'at least 1 pair ∥ ✓',p:true},{t:'Not a Rectangle',w:'no right angles',p:false},{t:'Not a Rhombus',w:'sides not all equal',p:false});
+  } else if(qPar===1){
+    cap('trapezoid');
+    classes.push({n:'Trapezoid',l:0},{n:'Quadrilateral',l:3});
+    whys.push({t:'★ Trapezoid',w:'exactly 1 pair of parallel sides',p:true},{t:'Not a Parallelogram',w:'needs 2 pairs ∥',p:false});
+  } else {
+    classes.push({n:'Quadrilateral',l:0});
+    whys.push({t:'★ Quadrilateral',w:'4 sides, no parallel sides',p:true},{t:'Not a Trapezoid',w:'needs at least 1 pair ∥',p:false});
+  }
+  if(qPar>=1)cap('parallel');
+  if(qRight)cap('right_angle');
+  cap('composite');
+
+  const tags=document.getElementById('q4tags');tags.innerHTML='';
+  classes.forEach((c,i)=>{const sp=document.createElement('span');sp.className=`ct l${Math.min(c.l,3)}`;sp.textContent=c.n;sp.style.animationDelay=i*0.08+'s';tags.appendChild(sp)});
+  
+  const wb=document.getElementById('q4why'),wl=document.getElementById('q4wl');
+  if(whys.length>0){wb.classList.add('show');wl.innerHTML='';
+    whys.forEach(w=>{const d=document.createElement('div');d.className='wl';d.innerHTML=`<span class="${w.p?'wc':'wx'}">${w.p?'✓':'✗'}</span> <b>${w.t}:</b> ${w.w}`;if(!w.p)d.style.opacity='0.55';wl.appendChild(d)});
+  } else wb.classList.remove('show');
+
+  processCeleb();q4Draw();
+  // Grid
+  const grid=document.getElementById('q4grid');grid.innerHTML='';
+  TIERS[3].terms.forEach(tm=>{const d=document.createElement('div');d.className='scard'+(found.has(tm.id)?' captured':'');d.innerHTML=`<svg viewBox="0 0 80 80">${tm.icon}</svg><div class="sn">${tm.name}</div>`;grid.appendChild(d)});
+}
+
+function q4Draw(){
+  const svg=document.getElementById('q4svg');if(!svg)return;
+  const V=document.getElementById('q4dV')?.checked,P=document.getElementById('q4dP')?.checked,R=document.getElementById('q4dR')?.checked,T=document.getElementById('q4dT')?.checked;
+  let coords;
+  if(qRight&&qEqual) coords=[[110,50],[250,50],[250,190],[110,190]];
+  else if(qRight) coords=[[70,60],[290,60],[290,200],[70,200]];
+  else if(qEqual&&qPar===2) coords=[[180,30],[290,130],[180,230],[70,130]];
+  else if(qPar===2) coords=[[70,210],[145,50],[290,50],[215,210]];
+  else if(qPar===1) coords=[[115,50],[245,50],[310,210],[50,210]];
+  else coords=[[95,45],[275,65],[285,210],[65,190]];
+  
+  let s=`<polygon points="${coords.map(c=>c.join(',')).join(' ')}" fill="rgba(56,189,248,0.06)" stroke="#94a3b8" stroke-width="3" stroke-linejoin="round"/>`;
+  if(P&&qPar>=1){s+=pmk(coords[0],coords[1],1);s+=pmk(coords[3],coords[2],1)}
+  if(P&&qPar>=2){s+=pmk(coords[1],coords[2],2);s+=pmk(coords[0],coords[3],2)}
+  if(R&&qRight)coords.forEach((c,i)=>{const pv=coords[(i+3)%4],nx=coords[(i+1)%4];s+=ramk(c,pv,nx)});
+  if(T&&qEqual)for(let i=0;i<4;i++)s+=tmk(coords[i],coords[(i+1)%4],1);
+  if(V)coords.forEach((c,i)=>{s+=`<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#f87171"/>`;s+=`<text x="${c[0]+7}" y="${c[1]-5}" font-size="11" fill="#fca5a5">${'ABCD'[i]}</text>`});
+  svg.innerHTML=s;
+}
+
+function pmk(a,b,n){const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],ln=Math.hypot(dx,dy)||1,ux=dx/ln,uy=dy/ln,nx=-uy,ny=ux;let s='';const sz=6;for(let i=0;i<n;i++){const o=(i-(n-1)/2)*8,cx=mx+ux*o,cy=my+uy*o;s+=`<path d="M ${cx-ux*sz+nx*sz} ${cy-uy*sz+ny*sz} L ${cx} ${cy} L ${cx-ux*sz-nx*sz} ${cy-uy*sz-ny*sz}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`}return s}
+function ramk(v,f,t){const sz=14,v1x=f[0]-v[0],v1y=f[1]-v[1],v2x=t[0]-v[0],v2y=t[1]-v[1],l1=Math.hypot(v1x,v1y)||1,l2=Math.hypot(v2x,v2y)||1;return `<path d="M ${v[0]+v1x/l1*sz} ${v[1]+v1y/l1*sz} L ${v[0]+v1x/l1*sz+v2x/l2*sz} ${v[1]+v1y/l1*sz+v2y/l2*sz} L ${v[0]+v2x/l2*sz} ${v[1]+v2y/l2*sz}" fill="none" stroke="#38bdf8" stroke-width="2"/>`}
+function tmk(a,b,n){const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],ln=Math.hypot(dx,dy)||1,nx=(-dy/ln)*7,ny=(dx/ln)*7,ux=dx/ln,uy=dy/ln;let s='';for(let i=0;i<n;i++){const o=(i-(n-1)/2)*5;s+=`<line x1="${mx-nx+ux*o}" y1="${my-ny+uy*o}" x2="${mx+nx+ux*o}" y2="${my+ny+uy*o}" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>`}return s}
+
+// ================================================================
+// TIER 5: 3D SOLIDS — tap to capture
+// ================================================================
+function renderT5(el,tier){
+  el.innerHTML=`<div class="card">
+    <p class="instr"><b>Tier 5: 3D Solids</b> — Tap each solid to study it and add it to your Shape Dex!</p>
+    <div class="sgrid" id="t5grid"></div>
+  </div>`;
+  const grid=document.getElementById('t5grid');
+  tier.terms.forEach(tm=>{
+    const d=document.createElement('div');d.className='scard'+(found.has(tm.id)?' captured':'');
+    d.innerHTML=`<svg viewBox="0 0 80 80">${tm.icon}</svg><div class="sn">${tm.name}</div>`;
+    d.onclick=()=>{cap(tm.id);processCeleb();d.classList.add('captured')};
+    grid.appendChild(d);
+  });
+}
+
+// ================================================================
+// DEX SIDEBAR
+// ================================================================
+let dFilt='all';
+function initDexFilt(){
+  const el=document.getElementById('dFilt');
+  ['all','found','missing'].forEach(f=>{
+    const b=document.createElement('button');b.className='dfb'+(f==='all'?' on':'');b.dataset.f=f;b.textContent=f;
+    b.onclick=()=>{el.querySelectorAll('.dfb').forEach(x=>x.classList.remove('on'));b.classList.add('on');dFilt=f;renderDex()};
+    el.appendChild(b);
+  });
+}
+function renderDex(){
+  const list=document.getElementById('dList');list.innerHTML='';
+  let num=0;
+  TIERS.forEach(tier=>{
+    const label=document.createElement('div');label.className='dex-tier-label';label.textContent=tier.name;
+    let hasVisible=false;
+    const entries=[];
+    tier.terms.forEach(tm=>{
+      num++;const f=found.has(tm.id);
+      if(dFilt==='found'&&!f)return;if(dFilt==='missing'&&f)return;
+      hasVisible=true;
+      const d=document.createElement('div');d.className='de '+(f?'found':'locked');
+      d.innerHTML=`<span class="dnum">#${String(num).padStart(2,'0')}</span><div class="di"><svg viewBox="0 0 80 80">${f?tm.icon:'<text x="26" y="50" font-size="28" fill="#263354">?</text>'}</svg></div><div style="flex:1;min-width:0"><div class="dn">${f?tm.name:'???'}</div><div class="dd">${f?tm.def:'Not yet discovered'}</div></div><span class="ds">${f?'★':''}</span>`;
+      entries.push(d);
+    });
+    if(hasVisible){list.appendChild(label);entries.forEach(e=>list.appendChild(e))}
+  });
+}
+
+// ================================================================
+// INIT
+// ================================================================
+function closeTU(){document.getElementById('tu').classList.remove('on')}
+initDexFilt();
+renderTierNav();
+renderTierContent();
+renderDex();
+updProg();
+</script>
+</body>
+</html>
